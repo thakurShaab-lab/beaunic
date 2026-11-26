@@ -267,6 +267,7 @@ const myMembership = async (req, res) => {
                 // Card: "CURRENT MEMBERSHIP", "₹5,999 / Year", "Professional Plan", Member, Validity, Active
                 membership: {
                     orderId: membership.orderId,
+                    customerId: customer.customerId,
                     invoiceNumber: membership.invoiceNumber,
                     membershipId: membership.membershipId,
                     cardLabel: status === 'expired' ? 'LAST MEMBERSHIP' : 'CURRENT MEMBERSHIP',
