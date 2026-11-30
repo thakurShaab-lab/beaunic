@@ -778,4 +778,4 @@ const getServiceDetails = async (req, res) => {
     }
 }
 
-module.exports = { addService, updateService, listServices, updateServiceStatus, getServiceDetails, buildSalonLocation, rupees, withImageUrls, durationInfo }
+module.exports = { addService, updateService, listServices, updateServiceStatus, getServiceDetails, buildSalonLocation, rupees, withImageUrls, durationInfo, PRICE_RANGES, SORT_OPTIONS, lettersAndDigits }

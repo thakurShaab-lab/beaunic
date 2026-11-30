@@ -5,6 +5,7 @@ const { findLoggedInCustomer } = require('./profile.controller')
 const { convertNulls } = require('../utils/convertNulls')
 const nearbySalonService = require('../services/nearbySalon.service')
 const salonModel = require('../models/salon.model')
+const { PRICE_RANGES, SORT_OPTIONS, lettersAndDigits } = require('./service.controller')
 
 const DEFAULT_RADIUS_KM = 5
 const MAX_RADIUS_KM = 50
@@ -73,6 +74,21 @@ const nearbySalonsSchema = z.object({
     area: z.preprocess(allAsUndefined, z.string().trim().min(1).max(50, 'Location can be up to 50 characters').optional()),
     categoryId: z.preprocess(allAsUndefined, z.coerce.number({ error: 'Service must be a category ID' }).int('Service must be a category ID').positive('Service must be a category ID').optional()),
     minRating: z.preprocess(allAsUndefined, z.coerce.number({ error: 'Rating must be a number' }).min(0, 'Rating must be between 0 and 5').max(5, 'Rating must be between 0 and 5').optional()),
+    // Price chips, as in /service/list: "under_500", "500_1500", "1500_5000", "above_5000" (or the chip text,
+    // e.g. "Under ₹500"); "all" / blank / missing = any price
+    priceRange: z.preprocess(
+        (value) => {
+            const key = allAsUndefined(value)
+            return key === undefined || key === null || key === '' ? undefined : PRICE_RANGES[lettersAndDigits(String(key))] || key
+        },
+        z.object({ key: z.string() }, { error: 'Price range must be one of: under_500, 500_1500, 1500_5000, above_5000' }).passthrough().optional()
+    ),
+    // Sort by: popularity, rating_desc, price_asc, price_desc, nearest (or the option text, e.g. "Price: Low to High").
+    // Default: nearest
+    sortBy: z.preprocess(
+        (value) => (typeof value === 'string' && value.trim() ? SORT_OPTIONS[lettersAndDigits(value)] || value : undefined),
+        z.enum(['popularity', 'rating_desc', 'price_asc', 'price_desc', 'nearest'], { error: 'Sort must be one of: popularity, rating_desc, price_asc, price_desc, nearest' }).optional()
+    ),
     ...pageFields,
 }).strict().superRefine(checkSearchPoint(true))
 
@@ -113,8 +129,9 @@ const getNearbySalons = async (req, res) => {
         const point = await nearbySalonService.resolveSearchPoint(customer, d)
         if (point.error) return fail(res, nearbySalonService.SEARCH_ERRORS[point.error], 'addressId')
 
-        const filters = { area: d.area, categoryId: d.categoryId, minRating: d.minRating }
-        const result = await nearbySalonService.searchNearbySalons(req, point, { radiusKm, filters, page, limit })
+        const filters = { area: d.area, categoryId: d.categoryId, priceRange: d.priceRange, minRating: d.minRating }
+        const sortBy = d.sortBy ?? 'nearest'
+        const result = await nearbySalonService.searchNearbySalons(req, point, { radiusKm, filters, sortBy, page, limit })
 
         return res.status(200).json({
             success: true,
@@ -127,8 +144,11 @@ const getNearbySalons = async (req, res) => {
                 subtitle: result.subtitle,
                 searchLocation: point,
                 radius: radiusKm,
-                // Location / Service / Rating chips (page 1 only)
+                // Filters sheet: Location / Price / Services / Rating chips (page 1 only)
                 filters: result.filters,
+                // Sort by sheet: the options with the chosen one selected
+                sortBy,
+                sortOptions: result.sortOptions,
                 salons: result.salons,
                 pagination: result.pagination,
             }),

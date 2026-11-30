@@ -7,7 +7,7 @@ const geoModel = require('../models/geo.model')
 const { coordinatesOf, saveGpsLocation, savedId, cityTitle } = require('./addressLocation.service')
 const { resolveMediaUrl } = require('../utils/mediaUrl')
 const { istDateLabels } = require('../utils/istDateLabels')
-const { withImageUrls, rupees } = require('../controllers/service.controller')
+const { withImageUrls, rupees, PRICE_RANGES } = require('../controllers/service.controller')
 const { salonNow } = require('../controllers/slot.controller')
 const { initialsOf } = require('../controllers/employee.controller')
 
@@ -23,7 +23,17 @@ const COVER_IMAGES = 5
 const REVIEWS_ON_DETAILS = 10
 const DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 // The "Rating" chip
-const RATING_OPTIONS = [4, 4.5, 4.7]
+// Filters sheet "Rating": ★ 4.5+, ★ 4.0+, ★ 3.5+
+const RATING_OPTIONS = [4.5, 4, 3.5]
+
+// Sort by sheet, in the order shown
+const SORT_LABELS = [
+    { key: 'popularity', label: 'Popularity' },
+    { key: 'rating_desc', label: 'Rating: High to Low' },
+    { key: 'price_asc', label: 'Price: Low to High' },
+    { key: 'price_desc', label: 'Price: High to Low' },
+    { key: 'nearest', label: 'Nearest' },
+]
 
 // Kilometres per degree of latitude. A little under ST_Distance_Sphere's own (6,370,986 m radius = 111.19 km),
 // so the box is always slightly bigger than the circle and never cuts off a salon inside the radius.
@@ -191,6 +201,9 @@ const formatSalonCard = (row, { logo, coverImage, rating, tags, status }) => {
         // "Open · Mon–Sun · 1.2k reviews"
         footerLabel: `${status.statusLabel} · ${reviewCountLabel(rating.reviewCount)}`,
         buttonLabel: 'View Salon',
+        // "From ₹499": the lowest price among the services the filters ask for (all its active services by default)
+        startingPrice: row.startingPrice ?? null,
+        startingPriceLabel: row.startingPrice === null || row.startingPrice === undefined ? null : `From ${rupees(row.startingPrice)}`,
         latitude: coordinate(row.latitude),
         longitude: coordinate(row.longitude),
     }
@@ -198,7 +211,8 @@ const formatSalonCard = (row, { logo, coverImage, rating, tags, status }) => {
 
 const ALL = { value: 'all', label: 'All' }
 
-// The three chips and their options (page 1 only; later pages keep the options the app already has)
+// The Filters sheet: Location, Price, Services and Rating chips with their options (page 1 only; later pages keep
+// the options the app already has)
 const buildFilters = async (query, filters) => {
     const [areas, categoryCounts] = await Promise.all([salonModel.findNearbyAreas(query), salonModel.findNearbyCategories(query)])
     const categories = await salonModel.findCategoryNames(categoryCounts.map((row) => row.categoryId))
@@ -213,8 +227,16 @@ const buildFilters = async (query, filters) => {
             options: [ALL, ...areas.map((row) => ({ value: row.area, label: row.area, count: row.total }))],
         },
         {
+            key: 'price',
+            label: 'Price',
+            selected: filters.priceRange ? filters.priceRange.key : 'all',
+            selectedLabel: filters.priceRange ? filters.priceRange.label : 'Price: All',
+            // Cheapest first (listed by name: number-like keys such as '5001500' would otherwise come first)
+            options: [ALL, ...['under500', '5001500', '15005000', 'above5000'].map((name) => PRICE_RANGES[name]).map((range) => ({ value: range.key, label: range.label }))],
+        },
+        {
             key: 'service',
-            label: 'Service',
+            label: 'Services',
             selected: filters.categoryId ?? 'all',
             selectedLabel: `Service: ${filters.categoryId === undefined ? 'All' : selectedCategory?.categoryName || 'All'}`,
             options: [ALL, ...categories.map((category) => ({
@@ -227,15 +249,17 @@ const buildFilters = async (query, filters) => {
             key: 'rating',
             label: 'Rating',
             selected: filters.minRating ?? 'all',
-            selectedLabel: filters.minRating === undefined ? 'Rating: All' : `Rating ${filters.minRating}+`,
-            options: [ALL, ...RATING_OPTIONS.map((value) => ({ value, label: `${value}+` }))],
+            selectedLabel: filters.minRating === undefined ? 'Rating: All' : `★ ${Number(filters.minRating).toFixed(1)}+`,
+            // "★ 4.5+", "★ 4.0+", "★ 3.5+"
+            options: [ALL, ...RATING_OPTIONS.map((value) => ({ value, label: `★ ${value.toFixed(1)}+` }))],
         },
     ]
 }
 
-// One page of salons within radiusKm of the point, nearest first.
-// filters: { area, categoryId, minRating } (all optional)
-const searchNearbySalons = async (req, point, { radiusKm, filters, page, limit }) => {
+// One page of salons within radiusKm of the point, in the chosen order (nearest first by default).
+// filters: { area, categoryId, priceRange, minRating } (all optional)
+// sortBy: popularity | rating_desc | price_asc | price_desc | nearest
+const searchNearbySalons = async (req, point, { radiusKm, filters, sortBy = 'nearest', page, limit }) => {
     const query = {
         latitude: point.latitude,
         longitude: point.longitude,
@@ -245,7 +269,7 @@ const searchNearbySalons = async (req, point, { radiusKm, filters, page, limit }
     }
 
     const [rows, filterChips] = await Promise.all([
-        salonModel.findNearbySalons({ ...query, limit, offset: (page - 1) * limit }),
+        salonModel.findNearbySalons({ ...query, sortBy, limit, offset: (page - 1) * limit }),
         page === 1 ? buildFilters(query, filters) : null,
     ])
     // Past the last page there are no rows to carry the total, so count separately (only then)
@@ -267,6 +291,7 @@ const searchNearbySalons = async (req, point, { radiusKm, filters, page, limit }
         // "4 salons near Dildarnagar"
         subtitle: `${total} salon${total === 1 ? '' : 's'} near ${near}`,
         filters: filterChips,
+        sortOptions: SORT_LABELS.map((option) => ({ ...option, isSelected: option.key === sortBy ? 1 : 0 })),
         salons: rows.map((row, index) => {
             const own = topServices.filter((service) => service.salonId === row.salonId)
             return formatSalonCard(row, {

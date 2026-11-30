@@ -1,4 +1,4 @@
-const { eq, and, asc, avg, count, between, inArray, isNotNull, gte, lte, sql } = require("drizzle-orm")
+const { eq, and, asc, desc, avg, count, between, inArray, isNotNull, gte, lte, sql } = require("drizzle-orm")
 const db = require("../config/drizzle")
 const { wlCustomers } = require("../schema/wl-customers")
 const { wlCustomersAddressBook } = require("../schema/wl-customers-address-book")
@@ -34,19 +34,41 @@ const distanceMetres = ({ latitude, longitude }) =>
 // Average stars of the salon's active reviews (its own and its services'); NULL when none
 const salonAverageRating = sql`(SELECT AVG(r.rating) FROM wl_reviews r WHERE r.salon_id = ${c.customerId} AND r.status = '1')`
 
-// The screen's filter chips, all optional:
+// Number of the salon's active reviews
+const salonReviewCount = sql`(SELECT COUNT(*) FROM wl_reviews r WHERE r.salon_id = ${c.customerId} AND r.status = '1')`
+
+// "Popularity": the salon's real bookings (not offline drafts, not cancelled)
+const salonBookingCount = sql`(SELECT COUNT(*) FROM wl_bookings bk
+    WHERE bk.salon_id = ${c.customerId} AND bk.order_status <> 'Draft'
+      AND NOT (bk.is_cancel = '1' OR bk.order_status = 'Cancelled'))`
+
+// The salon's services that the Service and Price chips ask for, as SQL on wl_services s:
+// active, priced, in the category (or one of its sub-categories) and in the price range
+//   priceRange: { minPrice, maxPrice, maxPriceExclusive } ("Under ₹500" is < 500)
+const matchingServices = ({ categoryId, priceRange } = {}) => sql.join([
+    sql`s.customer_id = ${c.customerId} AND s.status = '1' AND s.service_price IS NOT NULL`,
+    categoryId !== undefined
+        ? sql`s.category_id IN (SELECT ct.category_id FROM wl_categories ct WHERE ct.category_id = ${categoryId} OR ct.parent_id = ${categoryId})`
+        : undefined,
+    priceRange?.minPrice !== undefined ? sql`s.service_price >= ${priceRange.minPrice}` : undefined,
+    priceRange?.maxPrice !== undefined
+        ? (priceRange.maxPriceExclusive ? sql`s.service_price < ${priceRange.maxPrice}` : sql`s.service_price <= ${priceRange.maxPrice}`)
+        : undefined,
+].filter(Boolean), sql` AND `)
+
+// "From ₹499": the salon's lowest price among the matching services (NULL when it has none); the price sorts use it
+const salonStartingPrice = (filters) => sql`(SELECT MIN(s.service_price) FROM wl_services s WHERE ${matchingServices(filters)})`
+
+// The Filters sheet, all optional:
 //   area: "Location" (the address book locality, e.g. "Main Market, Dildarnagar"; case and spaces ignored)
-//   categoryId: "Service" (an active service in that category or one of its sub-categories)
-//   minRating: "Rating 4.7+"
-const filterCondition = ({ area, categoryId, minRating } = {}) =>
+//   categoryId: "Services" (an active service in that category or one of its sub-categories)
+//   priceRange: "Price" (an active service priced in that range; with categoryId, the same service must match both)
+//   minRating: "Rating ★ 4.5+"
+const filterCondition = ({ area, categoryId, priceRange, minRating } = {}) =>
     and(
         area !== undefined ? sql`LOWER(TRIM(${a.city})) = ${area.trim().toLowerCase()}` : undefined,
-        categoryId !== undefined
-            ? sql`EXISTS (
-                SELECT 1 FROM wl_services s
-                WHERE s.customer_id = ${c.customerId} AND s.status = '1'
-                  AND s.category_id IN (SELECT ct.category_id FROM wl_categories ct WHERE ct.category_id = ${categoryId} OR ct.parent_id = ${categoryId})
-            )`
+        categoryId !== undefined || priceRange !== undefined
+            ? sql`EXISTS (SELECT 1 FROM wl_services s WHERE ${matchingServices({ categoryId, priceRange })})`
             : undefined,
         minRating !== undefined ? sql`${salonAverageRating} >= ${minRating}` : undefined
     )
@@ -79,20 +101,45 @@ const salonColumns = {
     longitude: a.longitude,
 }
 
-// One page of nearby salons, nearest first, with the total (COUNT(*) OVER () — one query for both)
-const findNearbySalons = async ({ latitude, longitude, radiusMetres, box, filters, limit, offset }) =>
-    db
+// The Sort by sheet. Ties always go to the nearer salon.
+//   nearest: distance; popularity: most bookings, then most reviews; rating_desc: best average rating, then most
+//   reviews (salons without reviews last); price_asc / price_desc: the starting price (salons without one last)
+const nearbyOrder = (sortBy, distance, startingPrice) => {
+    const nearestFirst = [asc(distance), asc(c.customerId)]
+    switch (sortBy) {
+        case 'popularity':
+            return [desc(salonBookingCount), desc(salonReviewCount), ...nearestFirst]
+        case 'rating_desc':
+            return [sql`${salonAverageRating} IS NULL`, desc(salonAverageRating), desc(salonReviewCount), ...nearestFirst]
+        case 'price_asc':
+            return [sql`${startingPrice} IS NULL`, asc(startingPrice), ...nearestFirst]
+        case 'price_desc':
+            return [sql`${startingPrice} IS NULL`, desc(startingPrice), ...nearestFirst]
+        default:
+            return nearestFirst
+    }
+}
+
+// One page of nearby salons in the chosen order (nearest first by default), with the total (COUNT(*) OVER (), one
+// query for both) and each salon's starting price
+const findNearbySalons = async ({ latitude, longitude, radiusMetres, box, filters, sortBy, limit, offset }) => {
+    const distance = distanceMetres({ latitude, longitude })
+    const startingPrice = salonStartingPrice(filters)
+
+    return db
         .select({
             ...salonColumns,
-            distanceMetres: distanceMetres({ latitude, longitude }).mapWith(Number),
+            distanceMetres: distance.mapWith(Number),
+            startingPrice: startingPrice.mapWith((value) => (value === null ? null : Number(value))),
             total: sql`COUNT(*) OVER ()`.mapWith(Number),
         })
         .from(a)
         .innerJoin(c, eq(c.customerId, a.customerId))
         .where(nearbyCondition({ latitude, longitude, radiusMetres, box, filters }))
-        .orderBy(asc(distanceMetres({ latitude, longitude })), asc(c.customerId))
+        .orderBy(...nearbyOrder(sortBy, distance, startingPrice))
         .limit(limit)
         .offset(offset)
+}
 
 // The total on its own, for a page past the last one (no rows to carry COUNT(*) OVER ())
 const countNearbySalons = async (query) => {
