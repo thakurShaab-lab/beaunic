@@ -58,27 +58,27 @@ const ratingLine = ({ averageRating, reviewCount, durationText }) => {
 // ----- Static sections (dummy data until these are built) -----
 
 const NEARBY_SALONS = [
-    { salonId: null, salonName: 'The Bridal Room', image: IMAGES.salonOne, rating: 4.8, reviewCount: 1240, distance: 18, location: 'Lanka, Ghazipur', isOpen: true, openDays: 'Mon–Sun' },
-    { salonId: null, salonName: 'Beaunic Salon Academy', image: IMAGES.salonTwo, rating: 4.9, reviewCount: 2600, distance: 0.8, location: 'Main Market, Dildarnagar', isOpen: true, openDays: 'Mon–Sun' },
-    { salonId: null, salonName: 'Glow Studio', image: IMAGES.salonThree, rating: 4.5, reviewCount: 640, distance: 3.4, location: 'Zamania Road, Zamania', isOpen: false, openDays: 'Tue–Sun' },
+    { salonId: 1, salonId: 36, salonName: 'The Bridal Room', image: IMAGES.salonOne, rating: 4.8, reviewCount: 1240, distance: 18, location: 'Lanka, Ghazipur', isOpen: true, openDays: 'Mon–Sun' },
+    { salonId: 2, salonId: 36, salonName: 'Beaunic Salon Academy', image: IMAGES.salonTwo, rating: 4.9, reviewCount: 2600, distance: 0.8, location: 'Main Market, Dildarnagar', isOpen: true, openDays: 'Mon–Sun' },
+    { salonId: 3, salonId: 36, salonName: 'Glow Studio', image: IMAGES.salonThree, rating: 4.5, reviewCount: 640, distance: 3.4, location: 'Zamania Road, Zamania', isOpen: false, openDays: 'Tue–Sun' },
 ]
 
 const RECOMMENDED_SERVICES = [
-    { serviceId: null, serviceName: 'Hydra Glow Facial', image: IMAGES.facial, price: 1499, averageRating: 4.8, reviewCount: 0, duration: 70 },
-    { serviceId: null, serviceName: 'Crystal Spa Pedicure', image: IMAGES.pedicure, price: 1099, averageRating: 4.8, reviewCount: 0, duration: 75 },
-    { serviceId: null, serviceName: 'Head & Shoulder Massage', image: IMAGES.massage, price: 499, averageRating: 4.7, reviewCount: 0, duration: 30 },
+    { serviceId: 1, salonId: 36, serviceName: 'Hydra Glow Facial', image: IMAGES.facial, price: 1499, averageRating: 4.8, reviewCount: 0, duration: 70 },
+    { serviceId: 2, salonId: 36, serviceName: 'Crystal Spa Pedicure', image: IMAGES.pedicure, price: 1099, averageRating: 4.8, reviewCount: 0, duration: 75 },
+    { serviceId: 3, salonId: 36, serviceName: 'Head & Shoulder Massage', image: IMAGES.massage, price: 499, averageRating: 4.7, reviewCount: 0, duration: 30 },
 ]
 
 const SPECIAL_OFFERS = [
-    { offerId: 1, title: 'Bridal Season Offer', tag: 'BRIDAL', description: 'Offer details are set by Beaunic.', couponCode: 'BRI#123', discountType: 'percentage', discountValue: 20, image: IMAGES.bridal, validFrom: null, validTill: null },
-    { offerId: 2, title: 'First Booking Offer', tag: 'FIRST', description: 'Offer details are set by Beaunic.', couponCode: null, discountType: 'amount', discountValue: 100, image: IMAGES.preBridal, validFrom: null, validTill: null },
+    { offerId: 1, salonId: 36, title: 'Bridal Season Offer', tag: 'BRIDAL', description: 'Offer details are set by Beaunic.', couponCode: 'BRI#123', discountType: 'percentage', discountValue: 20, image: IMAGES.bridal, validFrom: null, validTill: null },
+    { offerId: 2, salonId: 36, title: 'First Booking Offer', tag: 'FIRST', description: 'Offer details are set by Beaunic.', couponCode: null, discountType: 'amount', discountValue: 100, image: IMAGES.preBridal, validFrom: null, validTill: null },
 ]
 
 const TRENDING_SERVICES = [
-    { serviceId: null, serviceName: 'Hydra Glow Facial', category: 'Facial', image: IMAGES.facial, price: 1499, averageRating: 4.8, reviewCount: 1240, bookedThisWeek: 1240, duration: 70 },
-    { serviceId: null, serviceName: 'Signature Bridal Makeup', category: 'Bridal', image: IMAGES.bridal, price: 14999, averageRating: 4.9, reviewCount: 860, bookedThisWeek: 860, duration: 180 },
-    { serviceId: null, serviceName: 'Facial at Home', category: 'Home Services', image: IMAGES.homeService, price: 999, averageRating: 4.7, reviewCount: 790, bookedThisWeek: 790, duration: 60 },
-    { serviceId: null, serviceName: 'Gel Polish Manicure', category: 'Manicure', image: IMAGES.manicure, price: 699, averageRating: 4.6, reviewCount: 610, bookedThisWeek: 610, duration: 45 },
+    { serviceId: 1, salonId: 36, serviceName: 'Hydra Glow Facial', category: 'Facial', image: IMAGES.facial, price: 1499, averageRating: 4.8, reviewCount: 1240, bookedThisWeek: 1240, duration: 70 },
+    { serviceId: 2, salonId: 36, serviceName: 'Signature Bridal Makeup', category: 'Bridal', image: IMAGES.bridal, price: 14999, averageRating: 4.9, reviewCount: 860, bookedThisWeek: 860, duration: 180 },
+    { serviceId: 3, salonId: 36, serviceName: 'Facial at Home', category: 'Home Services', image: IMAGES.homeService, price: 999, averageRating: 4.7, reviewCount: 790, bookedThisWeek: 790, duration: 60 },
+    { serviceId: 4, salonId: 36, serviceName: 'Gel Polish Manicure', category: 'Manicure', image: IMAGES.manicure, price: 699, averageRating: 4.6, reviewCount: 610, bookedThisWeek: 610, duration: 45 },
 ]
 
 // ----- Formatters -----
