@@ -109,6 +109,8 @@ const actionOf = (refund) => {
 // One card: "BK-24019 · Processed", "Pooja Rai", "04 Oct 2026", "₹3,000", "Refund to Wallet" and the button
 const formatRefund = (refund) => {
     const refundTo = REFUND_TO[refund.refundTo]
+    const action = actionOf(refund)
+    const shows = (key) => (action?.key === key ? 1 : 0)
 
     return {
         refundId: refund.refundId,
@@ -128,7 +130,15 @@ const formatRefund = (refund) => {
         refundToLabel: refundTo.label,
         refundToIcon: refundTo.icon,
         transactionSlipUrl: slipUrl(refund.transactionSlip),
-        action: actionOf(refund),
+        action,
+        // Which button the card shows (1 = show, 0 = hide); at most one is 1
+        showButton: action ? 1 : 0,
+        // Pending, Bank Account: "Upload Slip & Mark Processed" (/refund/process with the slip)
+        showUploadSlipButton: shows('upload_slip_and_process'),
+        // Pending, Wallet / Back to Source: "Mark as Processed" (/refund/process)
+        showMarkProcessedButton: shows('mark_processed'),
+        // Processed with a slip: "View Transaction Slip" (/refund/details); processed without one: no button
+        showViewSlipButton: shows('view_slip'),
     }
 }
 

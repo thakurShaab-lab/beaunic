@@ -279,9 +279,10 @@ const listSalonEnquiries = async (req, res) => {
 
         const salonId = partner.customerId
         const status = selectedStatus === 'all' ? undefined : selectedStatus
-        const [rows, counts] = await Promise.all([
+        const [rows, counts, forwarded] = await Promise.all([
             enquiryModel.findSalonEnquiries(salonId, { status, search, sortBy: d.sortBy, limit, offset: (page - 1) * limit }),
             enquiryModel.countSalonEnquiries(salonId, { search }),
+            enquiryModel.countForwardedEnquiries(salonId),
         ])
 
         const total = status ? counts[status] : counts.total
@@ -304,6 +305,13 @@ const listSalonEnquiries = async (req, res) => {
                 search: search || null,
                 sortBy: d.sortBy ?? 'newest',
                 newCount: counts.new,
+                // "3 enquiries forwarded by Admin · View & Reply": the partner's enquiries the admin forwarded to them
+                // (forwardedNewCount: of those, still waiting for a reply). Not affected by the tab or search.
+                forwardedCount: forwarded.forwarded,
+                forwardedNewCount: forwarded.forwardedNew,
+                forwardedLabel: forwarded.forwarded
+                    ? `${forwarded.forwarded} ${forwarded.forwarded === 1 ? 'enquiry' : 'enquiries'} forwarded by Admin`
+                    : null,
                 enquiries: rows.map(formatEnquiryCard),
                 pagination: { page, limit, total, totalPages, hasNextPage: page < totalPages },
             }),

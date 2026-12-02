@@ -117,6 +117,20 @@ const countSalonEnquiries = async (salonId, { search }) => {
     return { total: Number(row.total), new: row.new, replied: row.replied }
 }
 
+// "3 enquiries forwarded by Admin": the partner's own enquiries the admin sent them (forwarded_by > 0), and how many
+// of those still wait for a reply. Not narrowed by the list's tab or search, so the banner keeps its number.
+const countForwardedEnquiries = async (salonId) => {
+    const [row] = await db
+        .select({
+            forwarded: count(),
+            forwardedNew: sql`COALESCE(SUM(${wlEnquiries.replyStatus} = 'N'), 0)`.mapWith(Number),
+        })
+        .from(wlEnquiries)
+        .where(and(salonEnquiries(salonId), sql`${wlEnquiries.forwardedBy} > 0`))
+
+    return { forwarded: Number(row.forwarded), forwardedNew: row.forwardedNew }
+}
+
 // The partner's own enquiries with these IDs (any that aren't theirs, or were deleted, are simply missing)
 const findSalonEnquiriesByIds = async (salonId, enquiryIds) =>
     db
@@ -158,6 +172,7 @@ module.exports = {
     createEnquiry,
     findSalonEnquiries,
     countSalonEnquiries,
+    countForwardedEnquiries,
     findSalonEnquiriesByIds,
     saveSalonReply,
     deleteSalonEnquiries,
