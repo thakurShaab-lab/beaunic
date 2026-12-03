@@ -175,6 +175,7 @@ const getHomePage = async (req, res) => {
             message: 'Home page fetched successfully',
             data: convertNulls({
                 // 1. Customer address (header)
+                notificationCount: '6',
                 customerAddress: location,
                 // 2. Favorites count (♡ badge)
                 favoritesCount,
